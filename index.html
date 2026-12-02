@@ -294,17 +294,6 @@
         .shape-btn.active small { color: var(--accent); }
         .shape-btn:disabled { opacity: 0.35; cursor: not-allowed; }
         .shape-note { font-size: 0.75rem; color: #888; margin-left: 6px; }
-        .pos-system {
-            display: inline-flex; flex: 0 0 auto; border: 1px solid #555; border-radius: 6px;
-            overflow: hidden; margin-right: 6px;
-        }
-        .pos-sys-btn {
-            background: transparent; color: #bbb; border: none; padding: 0 10px; min-height: 36px;
-            font-family: inherit; font-size: 0.8rem; font-weight: bold; cursor: pointer; white-space: nowrap;
-        }
-        .pos-sys-btn + .pos-sys-btn { border-left: 1px solid #555; }
-        .pos-sys-btn:hover { color: #fff; }
-        .pos-sys-btn.active { background: var(--accent); color: var(--accent-text); }
         @media (max-width: 600px) {
             .shape-btn { min-width: 38px; padding: 2px 6px; font-size: 0.85rem; }
             .shape-btn small { font-size: 0.55rem; }
@@ -393,8 +382,7 @@
                 -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
             }
 
-            /* Label and CAGED / 3 per string switch on the first line; shape buttons
-               underneath in one row that scrolls sideways */
+            /* Label on the first line; position buttons underneath in one row that scrolls sideways */
             .shape-bar { flex-wrap: wrap; row-gap: 8px; }
             .shape-list {
                 flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
@@ -405,7 +393,6 @@
             .shape-btn { flex: 0 0 auto; min-height: 48px; }
             .shape-btn small { font-size: 0.68rem; }
             .shape-note { flex: 0 0 auto; }
-            .pos-sys-btn { min-height: 40px; font-size: 0.9rem; padding: 0 14px; }
 
             /* Fretboard: keep frets wide enough to read and tap, and scroll sideways */
             .fretboard-scroll {
@@ -434,7 +421,7 @@
             select, input[type="number"] { height: 44px; font-size: 16px; }
             button.action-btn { height: 44px; font-size: 1rem; }
             .mode-tab { min-height: 44px; }
-            .shape-btn, .pos-sys-btn { min-height: 44px; }
+            .shape-btn { min-height: 44px; }
             .shape-btn small { font-size: 0.68rem; }
             input[type="range"]::-webkit-slider-thumb { width: 26px; height: 26px; }
         }
@@ -461,13 +448,12 @@
             .control-group:has(#tuningSelect), .control-group:has(#scaleType),
             .control-group:has(#chordType) { flex: 1 1 0; }
             button.action-btn { height: 34px; min-width: 0; padding: 0 12px; white-space: nowrap; }
-            /* label and switch stay put; only the shape buttons scroll sideways */
+            /* the label stays put; only the position buttons scroll sideways */
             .shape-bar { flex-wrap: nowrap; margin-bottom: 6px; }
             .shape-list { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
             .shape-list::-webkit-scrollbar { display: none; }
             .shape-btn { flex: 0 0 auto; min-height: 40px; padding: 1px 10px; }
             .shape-btn small { font-size: 0.65rem; }
-            .pos-sys-btn { min-height: 40px; }
             .string { height: 30px; }
             .fret-numbers { padding-bottom: 20px; }
         }
@@ -520,12 +506,6 @@
 
     <div class="shape-bar" id="shapeBar" role="group" aria-label="Scale shape">
         <span class="shape-bar-label">Positions</span>
-        <div class="pos-system scales-only" role="group" aria-label="Position system">
-            <button class="pos-sys-btn active" data-sys="caged" aria-pressed="true"
-                title="CAGED: five positions, each named after the open chord shape it's built around (C, A, G, E or D)">CAGED</button>
-            <button class="pos-sys-btn" data-sys="3nps" aria-pressed="false"
-                title="Three notes on every string: seven positions, each starting on a different note of the scale on the low string">3 per string</button>
-        </div>
         <div class="shape-list" id="shapeList">
             <button class="shape-btn active" data-shape="all" aria-pressed="true">Full neck</button>
             <!-- Numbered shape buttons are added by the script: one per position up to fret 24 -->
@@ -892,10 +872,10 @@
         }
 
         // Chord shapes in the same form as scale shapes, plus which strings are muted
-        // Which CAGED form a chord shape is, from where its bass root sits (frets: lowest string
-        // first, -1 = muted). Root at the lowest fret on the 6th, 5th or 4th string = E, A or D form;
-        // root reached by the little finger on the 6th or 5th string = G or C form. Otherwise null.
-        function cagedForm(frets) {
+        // Groups chord fingerings by where the bass root sits (frets: lowest string first, -1 = muted):
+        // root at the lowest fret on the 6th, 5th or 4th string, or reached by the little finger on
+        // the 6th or 5th string. Used to pick one good fingering for each place on the neck.
+        function rootLayout(frets) {
             const played = frets.map((f, st) => f >= 0 ? st : -1).filter(st => st >= 0);
             const bass = played[0], bassFret = frets[bass];
             const lowest = Math.min(...played.map(st => frets[st]));
@@ -904,36 +884,32 @@
             return null;
         }
 
-        function toChordShape(v, letter) {
+        function toChordShape(v) {
             const notes = [], muted = [];
             v.frets.forEach((f, st) => { if (f >= 0) notes.push([st, f]); else muted.push(st); });
             const frets = notes.map(([, f]) => f);
-            return { notes, muted, frets: v.frets, lo: Math.min(...frets), hi: Math.max(...frets), letter };
+            return { notes, muted, frets: v.frets, lo: Math.min(...frets), hi: Math.max(...frets) };
         }
 
         function chordShapes() {
             const open = tunings[tuningSelect.value].slice().reverse();
             const root = parseInt(rootSelect.value), type = chordSelect.value;
-            // CAGED names assume standard-style tuning, and aren't used for power chords
-            const useLetters = shapesSupported() && !CHORD_TYPES[type].power;
-
-            if (useLetters) {
-                // For each CAGED form, take the best fingering at each place it occurs on the neck
-                // (one per bass-note fret), so the shapes run C, A, G, E, D up the neck.
+            // In standard-style tunings (not for power chords): the best fingering for each root
+            // layout at each place it occurs on the neck (one per bass-note fret), numbered up the neck.
+            if (shapesSupported() && !CHORD_TYPES[type].power) {
                 const instances = new Map();
                 for (const v of chordVoicings(open, root, type, numberOfFrets, true)) {
-                    const form = cagedForm(v.frets);
-                    if (!form) continue;
-                    const bassFret = v.frets.find(f => f >= 0);
-                    const key = form + ':' + bassFret;
+                    const layout = rootLayout(v.frets);
+                    if (!layout) continue;
+                    const key = layout + ':' + v.frets.find(f => f >= 0);
                     const prev = instances.get(key);
-                    if (!prev || v.score > prev.v.score) instances.set(key, { v, form });
+                    if (!prev || v.score > prev.score) instances.set(key, v);
                 }
-                const list = [...instances.values()].map(({ v, form }) => toChordShape(v, form));
+                const list = [...instances.values()].map(toChordShape);
                 if (list.length) return list.sort((a, b) => a.lo - b.lo || a.hi - b.hi);
             }
-            // Otherwise: a spread of good fingerings up the neck, numbered
-            return chordVoicings(open, root, type, numberOfFrets).map(v => toChordShape(v, null));
+            // Otherwise: a spread of good fingerings up the neck
+            return chordVoicings(open, root, type, numberOfFrets).map(toChordShape);
         }
 
         function setMode(newMode) {
@@ -963,7 +939,7 @@
             let text = '<strong>' + chordName + '</strong>: ' + names.join(' \u00b7 ');
             if (activeShape !== null) {
                 const sh = allShapes()[activeShape];
-                if (sh) text += ' &nbsp; ' + (sh.letter ? sh.letter + ' shape' : 'Shape') + ' <span class="tab-shape">' + sh.frets.map(f => f < 0 ? 'x' : f).join(' ') + '</span> <span class="shape-order">(lowest string \u2192 highest)</span>';
+                if (sh) text += ' &nbsp; ' + 'Shape ' + (activeShape + 1) + ' <span class="tab-shape">' + sh.frets.map(f => f < 0 ? 'x' : f).join(' ') + '</span> <span class="shape-order">(lowest string \u2192 highest)</span>';
             }
             chordInfo.innerHTML = text;
         }
@@ -974,7 +950,6 @@
         const shapeNote = document.getElementById('shapeNote');
         const shapeBarLabel = shapeBar.querySelector('.shape-bar-label');
         const shapeList = document.getElementById('shapeList');
-        const posSysBtns = Array.from(shapeBar.querySelectorAll('.pos-sys-btn'));
         let activeShape = null;      // null = full neck, otherwise an index into allShapes()
         let activeShapeKeys = null;  // Set of "string-fret" for the notes in the active shape
 
@@ -1034,13 +1009,6 @@
             return { notes, lo: Math.min(...used), hi: Math.max(...used) };
         }
 
-        // CAGED letter for each of the five positions computeShape builds. Position 0 has the root
-        // under the first finger on the lowest string (the E shape); each next position up the neck
-        // follows the CAGED cycle: E, D, C, A, G, then E again an octave higher.
-        const CAGED_BY_POSITION = ['E', 'D', 'C', 'A', 'G'];
-
-        // Which position system the Scales tab uses: 'caged' or '3nps' (three notes per string)
-        let positionSystem = 'caged';
 
         // Three notes per string: 18 consecutive scale notes starting from scale note `deg` on the
         // lowest string, three on each string. Works out from pitches, so it suits any tuning.
@@ -1073,7 +1041,7 @@
                     if (base.hi + shift > numberOfFrets) break;
                     found.push({
                         notes: base.notes.map(([st, f]) => [st, f + shift]),
-                        lo: base.lo + shift, hi: base.hi + shift, letter: null, num: deg + 1,
+                        lo: base.lo + shift, hi: base.hi + shift, num: deg + 1, nps: true,
                         startNote: noteNames[(root + intervals[deg]) % 12]
                     });
                 }
@@ -1085,11 +1053,12 @@
             return scales[scaleSelect.value].length === 7;
         }
 
-        // Every complete position of the five shapes between the nut and fret 24, in order
-        // up the neck. The pattern repeats every five: shape 6 is shape 1 an octave higher.
+        // Scale positions: three notes per string for 7-note scales; for pentatonic and blues,
+        // the five boxes. Boxes are numbered 1-5 (box 1 has the root under the first finger on
+        // the low string), every complete one between the nut and fret 24, in order up the neck.
         function allShapes() {
             if (mode === 'chords') return chordShapes();
-            if (positionSystem === '3nps') return threeNpsShapes();
+            if (threeNpsAvailable()) return threeNpsShapes();
             if (!shapesSupported()) return [];
             const open = tunings[tuningSelect.value].slice().reverse();
             const root = parseInt(rootSelect.value);
@@ -1101,57 +1070,46 @@
                     const lo = base.lo + shift, hi = base.hi + shift;
                     // Only complete shapes: skip any position that would run off either end of the neck
                     if (lo < 0 || hi > numberOfFrets) continue;
-                    found.push({ notes: base.notes.map(([st, f]) => [st, f + shift]), lo, hi, letter: CAGED_BY_POSITION[k] });
+                    found.push({ notes: base.notes.map(([st, f]) => [st, f + shift]), lo, hi, num: k + 1, box: true });
                 }
             }
             return found.sort((a, b) => a.lo - b.lo || a.hi - b.hi);
         }
 
-        // Button label: the CAGED letter when the shape has one, otherwise its position number
+        // Button label: the position or box number for scales, the shape's place up the neck for chords
         function shapeLabel(sh, i) {
-            return sh.letter || String(sh.num || i + 1);
+            return String(sh.num || i + 1);
         }
 
         function updateShapeButtons() {
             shapeBarLabel.textContent = mode === 'chords' ? 'Shape' : 'Positions';
-            const nps = mode === 'scales' && positionSystem === '3nps';
-            posSysBtns.forEach(b => {
-                const on = b.dataset.sys === positionSystem;
-                b.classList.toggle('active', on);
-                b.setAttribute('aria-pressed', on);
-            });
-            const supported = mode === 'chords' || (nps ? threeNpsAvailable() : shapesSupported());
+            const supported = mode === 'chords' || threeNpsAvailable() || shapesSupported();
             const shapes = allShapes();
             shapeNote.hidden = supported;
-            shapeNote.textContent = nps
-                ? 'Three notes per string works with 7-note scales: major, minor, the modes and harmonic minor'
-                : 'Shapes are available in Standard, E\u266d Standard and D Standard tuning';
+            shapeNote.textContent = 'Pentatonic and blues boxes are available in Standard, E\u266d Standard and D Standard tuning';
             fullNeckBtn.classList.toggle('active', activeShape === null);
             fullNeckBtn.setAttribute('aria-pressed', activeShape === null);
 
             // Rebuild the numbered buttons (the count depends on the key and scale)
             shapeBar.querySelectorAll('.shape-btn[data-shape]:not([data-shape="all"])').forEach(b => b.remove());
-            const shapeBtnsToShow = supported ? shapes.length : (nps ? 0 : 5);   // greyed-out C A G E D placeholders for CAGED
+            const shapeBtnsToShow = supported ? shapes.length : 0;
             for (let i = 0; i < shapeBtnsToShow; i++) {
                 const btn = document.createElement('button');
                 btn.className = 'shape-btn';
                 btn.dataset.shape = i;
-                const sh = supported ? shapes[i] : null;
-                btn.textContent = sh ? shapeLabel(sh, i) : 'CAGED'[i];   // greyed-out placeholders
+                const sh = shapes[i];
+                btn.textContent = shapeLabel(sh, i);
                 const hint = document.createElement('small');
                 btn.appendChild(hint);
-                if (supported && sh.num) {
-                    hint.textContent = 'frets ' + sh.lo + '\u2013' + sh.hi;
+                hint.textContent = 'frets ' + sh.lo + '\u2013' + sh.hi;
+                if (sh.nps) {
                     btn.title = 'Position ' + sh.num + ': three notes per string, starting on ' + sh.startNote +
                         (sh.num === 1 ? ' (the root)' : ' (scale note ' + sh.num + ')') + ' on the low string, frets ' + sh.lo + ' to ' + sh.hi;
-                } else if (supported) {
-                    hint.textContent = 'frets ' + sh.lo + '\u2013' + sh.hi;
-                    btn.title = sh.letter
-                        ? sh.letter + ' shape: built around the open ' + sh.letter + ' chord shape, frets ' + sh.lo + ' to ' + sh.hi
-                        : 'Shape ' + (i + 1) + ', frets ' + sh.lo + ' to ' + sh.hi;
+                } else if (sh.box) {
+                    btn.title = 'Box ' + sh.num + (sh.num === 1 ? ' (root under your first finger on the low string)' : '') +
+                        ', frets ' + sh.lo + ' to ' + sh.hi;
                 } else {
-                    btn.disabled = true;
-                    btn.title = 'Shapes need Standard, E\u266d Standard or D Standard tuning';
+                    btn.title = 'Shape ' + (i + 1) + ', frets ' + sh.lo + ' to ' + sh.hi;
                 }
                 const isActive = i === activeShape;
                 btn.classList.toggle('active', isActive);
@@ -1241,13 +1199,6 @@
                 drawFretboard();
                 refreshShape();
             });
-
-            // CAGED / 3 per string switch: keep Full neck if that's selected, otherwise show the first position
-            posSysBtns.forEach(b => b.addEventListener('click', () => {
-                if (b.dataset.sys === positionSystem) return;
-                positionSystem = b.dataset.sys;
-                selectShape(activeShape === null ? null : 0);
-            }));
 
             shapeBar.addEventListener('click', e => {
                 const btn = e.target.closest('.shape-btn');
