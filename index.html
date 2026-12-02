@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Fretboard Shredder</title>
     <style>
         :root {
@@ -278,6 +278,8 @@
             width: 100%; display: flex; align-items: center; flex-wrap: wrap;
             gap: 6px; margin-bottom: 10px;
         }
+        .shape-list { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; min-width: 0; }
+        .play-row { display: contents; }   /* Loop and Play sit in the controls row on larger screens */
         .shape-bar-label { font-size: 0.7rem; color: #aaa; font-weight: bold; margin-right: 4px; white-space: nowrap; flex: 0 0 auto; cursor: help; }
         .shape-btn {
             background: transparent; color: #ccc; border: 1px solid #555; border-radius: 4px;
@@ -360,10 +362,11 @@
 
         /* ---------- Phones (portrait) ---------- */
         @media (max-width: 700px) and (min-height: 501px) {
-            body { padding: 12px 12px 24px; }
+            /* room at the bottom for the fixed Loop / Play bar */
+            body { padding: 12px 12px calc(88px + env(safe-area-inset-bottom)); }
             h1 { font-size: 1.15rem; margin: 2px 0 10px; text-align: center; }
             .mode-tabs { margin-bottom: 10px; }
-            .mode-tab { padding: 8px 28px; font-size: 1rem; }
+            .mode-tab { padding: 0 28px; min-height: 44px; font-size: 1rem; }
 
             /* Controls as a tidy two-column grid with thumb-sized targets */
             .controls {
@@ -379,17 +382,30 @@
             .tempo-row input[type="range"] { flex: 1; width: auto; height: 8px; }
             .tempo-row input[type="number"] { width: 72px; }
             input[type="range"]::-webkit-slider-thumb { width: 26px; height: 26px; }
-            button.action-btn { height: 44px; font-size: 1rem; min-width: 0; width: 100%; }
+            button.action-btn { height: 48px; font-size: 1.05rem; min-width: 0; width: 100%; }
 
-            /* Shape buttons in one row that scrolls sideways */
-            .shape-bar {
-                flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+            /* Loop and Play stay in reach at the bottom of the screen while you scroll */
+            .play-row {
+                position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+                display: grid; grid-template-columns: 1fr 2fr; gap: 10px;
+                padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+                background: rgba(26, 26, 26, 0.95); border-top: 1px solid #3a3a3a;
+                -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+            }
+
+            /* Label and CAGED / 3 per string switch on the first line; shape buttons
+               underneath in one row that scrolls sideways */
+            .shape-bar { flex-wrap: wrap; row-gap: 8px; }
+            .shape-list {
+                flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
                 padding-bottom: 2px; scroll-padding: 0 12px;
             }
-            .shape-bar::-webkit-scrollbar { display: none; }
-            .shape-btn { flex: 0 0 auto; min-height: 44px; }
+            .shape-list::-webkit-scrollbar { display: none; }
+            .shape-bar-label { font-size: 0.75rem; }
+            .shape-btn { flex: 0 0 auto; min-height: 48px; }
+            .shape-btn small { font-size: 0.68rem; }
             .shape-note { flex: 0 0 auto; }
-            .pos-sys-btn { min-height: 44px; }
+            .pos-sys-btn { min-height: 40px; font-size: 0.9rem; padding: 0 14px; }
 
             /* Fretboard: keep frets wide enough to read and tap, and scroll sideways */
             .fretboard-scroll {
@@ -413,6 +429,16 @@
             }
         }
 
+        /* ---------- Tablets and other touch screens with room for the full layout ---------- */
+        @media (pointer: coarse) and (min-width: 701px) and (min-height: 501px) {
+            select, input[type="number"] { height: 44px; font-size: 16px; }
+            button.action-btn { height: 44px; font-size: 1rem; }
+            .mode-tab { min-height: 44px; }
+            .shape-btn, .pos-sys-btn { min-height: 44px; }
+            .shape-btn small { font-size: 0.68rem; }
+            input[type="range"]::-webkit-slider-thumb { width: 26px; height: 26px; }
+        }
+
         /* ---------- Phones (landscape): keep the fretboard on screen ---------- */
         @media (max-height: 500px) and (orientation: landscape) {
             body { padding: 6px 16px 16px; }
@@ -421,7 +447,7 @@
             .top-bar { flex-direction: row; justify-content: center; gap: 16px; margin-bottom: 6px; }
             .top-bar h1 { margin: 0; }
             .mode-tabs { margin-bottom: 0; padding: 2px; }
-            .mode-tab { padding: 3px 14px; font-size: 0.8rem; }
+            .mode-tab { padding: 0 16px; min-height: 32px; font-size: 0.85rem; }
             .chord-info { margin: -2px 0 4px; font-size: 0.75rem; }
             .chord-info .shape-order { display: none; }
             .controls { padding: 6px 10px; gap: 8px; margin-bottom: 6px; flex-wrap: nowrap; }
@@ -435,9 +461,13 @@
             .control-group:has(#tuningSelect), .control-group:has(#scaleType),
             .control-group:has(#chordType) { flex: 1 1 0; }
             button.action-btn { height: 34px; min-width: 0; padding: 0 12px; white-space: nowrap; }
-            .shape-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 6px; }
-            .shape-bar::-webkit-scrollbar { display: none; }
-            .shape-btn { flex: 0 0 auto; min-height: 36px; padding: 1px 10px; }
+            /* label and switch stay put; only the shape buttons scroll sideways */
+            .shape-bar { flex-wrap: nowrap; margin-bottom: 6px; }
+            .shape-list { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+            .shape-list::-webkit-scrollbar { display: none; }
+            .shape-btn { flex: 0 0 auto; min-height: 40px; padding: 1px 10px; }
+            .shape-btn small { font-size: 0.65rem; }
+            .pos-sys-btn { min-height: 40px; }
             .string { height: 30px; }
             .fret-numbers { padding-bottom: 20px; }
         }
@@ -482,8 +512,10 @@
             </div>
         </div>
 
-        <button class="action-btn toggle" id="loopBtn" aria-pressed="false" onclick="toggleLoop()" title="Play up and back down the run until you press Stop">🔁 Loop</button>
-        <button class="action-btn" id="playBtn" onclick="togglePlay()">▶ Play</button>
+        <div class="play-row">
+            <button class="action-btn toggle" id="loopBtn" aria-pressed="false" onclick="toggleLoop()" title="Play up and back down the run until you press Stop">🔁 Loop</button>
+            <button class="action-btn" id="playBtn" onclick="togglePlay()">▶ Play</button>
+        </div>
     </div>
 
     <div class="shape-bar" id="shapeBar" role="group" aria-label="Scale shape">
@@ -494,9 +526,11 @@
             <button class="pos-sys-btn" data-sys="3nps" aria-pressed="false"
                 title="Three notes on every string: seven positions, each starting on a different note of the scale on the low string">3 per string</button>
         </div>
-        <button class="shape-btn active" data-shape="all" aria-pressed="true">Full neck</button>
-        <!-- Numbered shape buttons are added by the script: one per position up to fret 24 -->
-        <span class="shape-note" id="shapeNote" hidden>Shapes are available in Standard, E♭ Standard and D Standard tuning</span>
+        <div class="shape-list" id="shapeList">
+            <button class="shape-btn active" data-shape="all" aria-pressed="true">Full neck</button>
+            <!-- Numbered shape buttons are added by the script: one per position up to fret 24 -->
+            <span class="shape-note" id="shapeNote" hidden>Shapes are available in Standard, E♭ Standard and D Standard tuning</span>
+        </div>
     </div>
     <p class="chord-info chords-only" id="chordInfo"></p>
 
@@ -939,6 +973,7 @@
         const fullNeckBtn = shapeBar.querySelector('.shape-btn[data-shape="all"]');
         const shapeNote = document.getElementById('shapeNote');
         const shapeBarLabel = shapeBar.querySelector('.shape-bar-label');
+        const shapeList = document.getElementById('shapeList');
         const posSysBtns = Array.from(shapeBar.querySelectorAll('.pos-sys-btn'));
         let activeShape = null;      // null = full neck, otherwise an index into allShapes()
         let activeShapeKeys = null;  // Set of "string-fret" for the notes in the active shape
@@ -1121,14 +1156,14 @@
                 const isActive = i === activeShape;
                 btn.classList.toggle('active', isActive);
                 btn.setAttribute('aria-pressed', isActive);
-                shapeBar.insertBefore(btn, shapeNote);
+                shapeList.insertBefore(btn, shapeNote);
             }
             // In the sideways-scrolling row on phones, keep the selected button visible
             const activeBtn = shapeBar.querySelector('.shape-btn.active');
-            if (activeBtn && shapeBar.scrollWidth > shapeBar.clientWidth) {
-                const bar = shapeBar.getBoundingClientRect(), b = activeBtn.getBoundingClientRect();
+            if (activeBtn && shapeList.scrollWidth > shapeList.clientWidth) {
+                const bar = shapeList.getBoundingClientRect(), b = activeBtn.getBoundingClientRect();
                 if (b.left < bar.left || b.right > bar.right) {
-                    shapeBar.scrollTo({ left: shapeBar.scrollLeft + (b.left - bar.left) - (bar.width - b.width) / 2, behavior: 'smooth' });
+                    shapeList.scrollTo({ left: shapeList.scrollLeft + (b.left - bar.left) - (bar.width - b.width) / 2, behavior: 'smooth' });
                 }
             }
         }
